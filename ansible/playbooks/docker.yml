@@ -1,0 +1,42 @@
+---
+- name: Install Docker Engine and Compose via geerlingguy.docker
+  hosts: web:monitoring
+  become: true
+  vars:
+    docker_edition: "ce"
+    docker_install_compose_plugin: true
+    docker_install_compose: false
+    docker_users: []
+
+  pre_tasks:
+    - name: Use reliable Ubuntu archive mirror to avoid EC2 mirror 503s
+      ansible.builtin.replace:
+        path: /etc/apt/sources.list.d/ubuntu.sources
+        regexp: "http://ap-southeast-1\\.ec2\\.archive\\.ubuntu\\.com/ubuntu/"
+        replace: "http://archive.ubuntu.com/ubuntu/"
+      ignore_errors: true
+
+    - name: Update apt cache if older than 1 hour
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install Python Docker SDK prerequisites
+      ansible.builtin.apt:
+        name:
+          - python3-pip
+          - python3-docker
+          - python3-requests
+          - curl
+          - unzip
+        state: present
+
+  roles:
+    - role: geerlingguy.docker
+
+  post_tasks:
+    - name: Add ubuntu user to docker group
+      ansible.builtin.user:
+        name: ubuntu
+        groups: docker
+        append: true

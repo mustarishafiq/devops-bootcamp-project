@@ -1,0 +1,74 @@
+name: Build, Push to ECR & Deploy to Web Server
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "app/**"
+      - ".github/workflows/build-deploy.yml"
+  workflow_dispatch:
+
+env:
+  AWS_REGION: ap-southeast-1
+  ECR_REPOSITORY: devops-bootcamp/final-project-mustarishafiq
+
+jobs:
+  build-push-deploy:
+    name: Build, Push ECR & Deploy via SSM
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push multi-stage Docker image to ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        working-directory: app
+        run: |
+          docker build \
+            -t "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" \
+            -t "$ECR_REGISTRY/$ECR_REPOSITORY:latest" .
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:latest"
+
+      - name: Deploy updated image to Web Server (10.0.0.5) via AWS SSM
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          WEB_ID=$(aws ec2 describe-instances \
+            --filters "Name=tag:Name,Values=devops-web-server" "Name=instance-state-name,Values=running" \
+            --query "Reservations[0].Instances[0].InstanceId" \
+            --output text)
+
+          if [ -z "$WEB_ID" ] || [ "$WEB_ID" = "None" ]; then
+            echo "Web server instance not found"
+            exit 1
+          fi
+
+          CMD_ID=$(aws ssm send-command \
+            --instance-ids "$WEB_ID" \
+            --document-name "AWS-RunShellScript" \
+            --parameters commands="[
+              \"aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_REGISTRY\",
+              \"docker pull $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG\",
+              \"docker rm -f ship-web || true\",
+              \"docker run -d --name ship-web --restart unless-stopped -p 80:80 $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG\"
+            ]" \
+            --query "Command.CommandId" \
+            --output text)
+
+          aws ssm wait command-executed --command-id "$CMD_ID" --instance-id "$WEB_ID"
+          aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$WEB_ID" --query "Status" --output text

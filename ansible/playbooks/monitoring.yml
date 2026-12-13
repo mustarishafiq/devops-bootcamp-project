@@ -1,0 +1,78 @@
+---
+- name: Deploy Monitoring Stack (Prometheus + Grafana + Cloudflare Tunnel)
+  hosts: monitoring
+  become: true
+  vars:
+    monitoring_dir: /opt/monitoring
+    grafana_admin_user: "{{ lookup('env', 'GRAFANA_ADMIN_USER') | default('admin', true) }}"
+    grafana_admin_password: "{{ lookup('env', 'GRAFANA_ADMIN_PASSWORD') | default('DevOps2026!Monitor', true) }}"
+    cloudflare_tunnel_token: "{{ lookup('env', 'CLOUDFLARE_TUNNEL_TOKEN') | default('', true) }}"
+
+  tasks:
+    - name: Create monitoring directory structure
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: "0755"
+      loop:
+        - "{{ monitoring_dir }}"
+        - "{{ monitoring_dir }}/grafana/provisioning/datasources"
+        - "{{ monitoring_dir }}/grafana/provisioning/dashboards"
+        - "{{ monitoring_dir }}/grafana/dashboards"
+
+    - name: Deploy Prometheus configuration (bind mount prometheus.yaml)
+      ansible.builtin.template:
+        src: ../templates/prometheus.yaml.j2
+        dest: "{{ monitoring_dir }}/prometheus.yaml"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0644"
+      notify: Restart Prometheus
+
+    - name: Provision Grafana Prometheus datasource
+      ansible.builtin.copy:
+        src: ../files/grafana/datasource-prometheus.yaml
+        dest: "{{ monitoring_dir }}/grafana/provisioning/datasources/prometheus.yaml"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0644"
+
+    - name: Provision Grafana dashboard provider
+      ansible.builtin.copy:
+        src: ../files/grafana/dashboard-provider.yaml
+        dest: "{{ monitoring_dir }}/grafana/provisioning/dashboards/dashboards.yaml"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0644"
+
+    - name: Copy pre-built Web Server Metrics Grafana dashboard JSON
+      ansible.builtin.copy:
+        src: ../files/grafana/web-server-dashboard.json
+        dest: "{{ monitoring_dir }}/grafana/dashboards/web-server-dashboard.json"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0644"
+
+    - name: Deploy Docker Compose file for Prometheus, Grafana, and Cloudflare Tunnel
+      ansible.builtin.template:
+        src: ../templates/docker-compose.yml.j2
+        dest: "{{ monitoring_dir }}/docker-compose.yml"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0600"
+
+    - name: Start monitoring stack via Docker Compose v2
+      community.docker.docker_compose_v2:
+        project_src: "{{ monitoring_dir }}"
+        state: present
+        remove_orphans: true
+
+  handlers:
+    - name: Restart Prometheus
+      community.docker.docker_compose_v2:
+        project_src: "{{ monitoring_dir }}"
+        services:
+          - prometheus
+        state: restarted

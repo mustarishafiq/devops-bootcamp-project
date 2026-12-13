@@ -1,0 +1,87 @@
+name: Deploy Documentation to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "README.md"
+      - "docs/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Render README.md to GitHub Pages HTML
+        run: |
+          mkdir -p _site
+          echo "docs.pocketherbals.com" > _site/CNAME
+          if [ -d docs ]; then
+            cp -r docs _site/docs
+          fi
+          python3 - <<'PY'
+          import html, pathlib, subprocess, sys
+          subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "markdown"])
+          import markdown
+          md_text = pathlib.Path("README.md").read_text(encoding="utf-8")
+          body = markdown.markdown(md_text, extensions=["tables", "fenced_code", "toc"])
+          page = f"""<!DOCTYPE html>
+          <html lang="ms">
+          <head>
+            <meta charset="UTF-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <title>DevOps Bootcamp Final Project — mustarishafiq</title>
+            <style>
+              :root {{ color-scheme: dark; }}
+              body {{
+                margin: 0; padding: 2rem 1.25rem 4rem;
+                background: #0d1117; color: #e6edf3;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                line-height: 1.65;
+              }}
+              main {{ max-width: 920px; margin: 0 auto; }}
+              h1, h2, h3 {{ color: #58a6ff; border-bottom: 1px solid #21262d; padding-bottom: .3rem; }}
+              a {{ color: #38bdf8; text-decoration: none; }}
+              a:hover {{ text-decoration: underline; }}
+              code {{ background: #161b22; padding: .15rem .35rem; border-radius: 5px; font-size: .9em; }}
+              pre {{ background: #161b22; padding: 1rem; border-radius: 8px; overflow-x: auto; border: 1px solid #30363d; }}
+              pre code {{ background: none; padding: 0; }}
+              table {{ width: 100%; border-collapse: collapse; margin: 1rem 0; }}
+              th, td {{ border: 1px solid #30363d; padding: .55rem .75rem; text-align: left; }}
+              th {{ background: #161b22; }}
+              img {{ max-width: 100%; border-radius: 8px; border: 1px solid #30363d; margin: .75rem 0; }}
+            </style>
+          </head>
+          <body><main>{body}</main></body>
+          </html>"""
+          pathlib.Path("_site/index.html").write_text(page, encoding="utf-8")
+          PY
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

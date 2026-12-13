@@ -1,0 +1,9 @@
+---
+- name: Install Docker on all target servers
+  ansible.builtin.import_playbook: playbooks/docker.yml
+
+- name: Deploy web application container and node_exporter
+  ansible.builtin.import_playbook: playbooks/web.yml
+
+- name: Deploy Prometheus, Grafana, and Cloudflare Tunnel stack
+  ansible.builtin.import_playbook: playbooks/monitoring.yml

@@ -1,0 +1,55 @@
+---
+- name: Configure Web Server (ECR App Container + node_exporter)
+  hosts: web
+  become: true
+  vars:
+    app_image: "{{ ecr_registry }}/{{ ecr_repository }}:{{ app_image_tag }}"
+
+  tasks:
+    - name: Check if AWS CLI v2 is installed
+      ansible.builtin.stat:
+        path: /usr/local/bin/aws
+      register: aws_cli_bin
+
+    - name: Install AWS CLI v2 for IAM-role ECR authentication
+      ansible.builtin.shell: |
+        set -euo pipefail
+        curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+        unzip -qo /tmp/awscliv2.zip -d /tmp
+        /tmp/aws/install --update
+        rm -rf /tmp/awscliv2.zip /tmp/aws
+      args:
+        executable: /bin/bash
+      when: not aws_cli_bin.stat.exists
+
+    - name: Authenticate Docker to private Amazon ECR via instance IAM role
+      ansible.builtin.shell: |
+        set -euo pipefail
+        /usr/local/bin/aws ecr get-login-password --region {{ aws_region }} \
+          | docker login --username AWS --password-stdin {{ ecr_registry }}
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Deploy ship web application container on port 80
+      community.docker.docker_container:
+        name: ship-web
+        image: "{{ app_image }}"
+        pull: true
+        state: started
+        restart_policy: unless-stopped
+        published_ports:
+          - "80:80"
+
+    - name: Deploy Prometheus node_exporter container on port 9100
+      community.docker.docker_container:
+        name: node-exporter
+        image: prom/node-exporter:v1.8.2
+        state: started
+        restart_policy: unless-stopped
+        network_mode: host
+        pid_mode: host
+        command:
+          - "--path.rootfs=/host"
+        volumes:
+          - "/:/host:ro,rslave"
