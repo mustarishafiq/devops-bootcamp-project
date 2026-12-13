@@ -27,15 +27,14 @@ jobs:
 
       - name: Render README.md to GitHub Pages HTML
         run: |
+          python3 -m pip install --user -q markdown || python3 -m pip install --break-system-packages -q markdown
           mkdir -p _site
           echo "docs.pocketherbals.com" > _site/CNAME
           if [ -d docs ]; then
             cp -r docs _site/docs
           fi
           python3 - <<'PY'
-          import html, pathlib, subprocess, sys
-          subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "markdown"])
-          import markdown
+          import pathlib, markdown
           md_text = pathlib.Path("README.md").read_text(encoding="utf-8")
           body = markdown.markdown(md_text, extensions=["tables", "fenced_code", "toc"])
           page = f"""<!DOCTYPE html>
