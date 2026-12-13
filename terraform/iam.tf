@@ -42,9 +42,7 @@ data "aws_iam_policy_document" "ec2_assume_role" {
   }
 }
 
-# =============================================================================
-# 1. Web Server IAM Role (Least Privilege: SSM + ECR Pull for this repo + S3 SSM staging)
-# =============================================================================
+# 1. Web Server IAM Role (SSM + ECR pull for this repo + S3 SSM staging)
 resource "aws_iam_role" "web" {
   name               = "devops-web-role-${var.student_name}"
   assume_role_policy = data.aws_iam_policy_document.ec2_assume_role.json
@@ -97,9 +95,7 @@ resource "aws_iam_instance_profile" "web" {
   role = aws_iam_role.web.name
 }
 
-# =============================================================================
-# 2. Ansible Controller IAM Role (Least Privilege: SSM Session to targets + S3 SSM staging)
-# =============================================================================
+# 2. Ansible Controller IAM Role (SSM session to web & monitoring + S3 SSM staging)
 resource "aws_iam_role" "controller" {
   name               = "devops-controller-role-${var.student_name}"
   assume_role_policy = data.aws_iam_policy_document.ec2_assume_role.json
@@ -169,9 +165,7 @@ resource "aws_iam_instance_profile" "controller" {
   role = aws_iam_role.controller.name
 }
 
-# =============================================================================
-# 3. Monitoring Server IAM Role (Least Privilege: SSM + S3 SSM staging only, NO ECR)
-# =============================================================================
+# 3. Monitoring Server IAM Role (SSM + S3 SSM staging only)
 resource "aws_iam_role" "monitoring" {
   name               = "devops-monitoring-role-${var.student_name}"
   assume_role_policy = data.aws_iam_policy_document.ec2_assume_role.json
