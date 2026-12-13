@@ -136,6 +136,18 @@ ansible-playbook site.yml
 
 ---
 
+## Tangkapan Skrin Pengesahan (Live Evidence)
+
+### 1. Aplikasi Web — Mustari Explorer (`https://web.pocketherbals.com`)
+
+![Aplikasi Web Mustari Explorer](docs/web-app-mustari-explorer.png)
+
+### 2. Dashboard Pemantauan Grafana (`https://monitoring.pocketherbals.com`)
+
+![Dashboard Grafana Web Server Metrics](docs/grafana-web-server-metrics.png)
+
+---
+
 ## Ciri Bonus Yang Dilaksanakan (+22%)
 
 - **IaC Liputan Penuh (+3%)**: Semua sumber AWS & Cloudflare (DNS, SSL Flexible, Zero Trust Tunnel) diuruskan dalam Terraform.
