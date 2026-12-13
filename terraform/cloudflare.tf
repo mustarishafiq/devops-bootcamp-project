@@ -3,7 +3,7 @@ data "cloudflare_zone" "main" {
   name  = var.domain_name
 }
 
-# SSL/TLS Mode: Flexible (as specified in Slide 10 for HTTP origin on port 80)
+# SSL/TLS Mode: Flexible for HTTP origin on port 80
 resource "cloudflare_zone_settings_override" "ssl_flexible" {
   count   = var.enable_cloudflare ? 1 : 0
   zone_id = data.cloudflare_zone.main[0].id
@@ -66,7 +66,7 @@ resource "cloudflare_record" "monitoring" {
   comment = "DevOps Bootcamp Final Project - Grafana via Cloudflare Tunnel"
 }
 
-# 3. Bonus (+2%): GitHub Pages Custom Domain CNAME (docs.pocketherbals.com -> mustarishafiq.github.io)
+# 3. GitHub Pages Custom Domain CNAME (docs.pocketherbals.com -> mustarishafiq.github.io)
 resource "cloudflare_record" "docs" {
   count   = var.enable_cloudflare ? 1 : 0
   zone_id = data.cloudflare_zone.main[0].id

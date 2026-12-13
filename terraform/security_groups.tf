@@ -1,7 +1,7 @@
 # Public Security Group: Web Server (10.0.0.5)
 # - Port 80 open to internet (HTTP behind Cloudflare Flexible SSL)
 # - Port 9100 open ONLY to Monitoring Server (10.0.0.136/32) for Prometheus node_exporter scrape
-# - Port 22 intentionally omitted: Ansible manages targets via AWS SSM (Bonus +3%)
+# - Port 22 omitted: Ansible manages targets via AWS SSM
 resource "aws_security_group" "public" {
   name        = "devops-public-sg"
   description = "Security group for public web server (HTTP + Prometheus scrape only, no SSH)"
